@@ -121,8 +121,19 @@ class TurboWarpBlocks {
                 // Save Project
                 {
                     opcode: 'saveProject',
-                    text: 'Save Project',
-                    blockType: BlockType.COMMAND
+                    text: 'Save Project as [NAME].[FORMAT]',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        NAME: {
+                            type: ArgumentType.STRING,
+                            defaultValue: 'project'
+                        },
+                        FORMAT: {
+                            type: ArgumentType.STRING,
+                            menu: 'saveFormat',
+                            defaultValue: 'cmp'
+                        }
+                    }
                 }
             ],
 
@@ -133,7 +144,7 @@ class TurboWarpBlocks {
                             text: formatMessage({
                                 id: 'tw.blocks.mouseButton.primary',
                                 default: '(0) primary',
-                                description: 'Dropdown item to select primary (usually left) mouse button'
+                                description: 'Dropdown item to select primary mouse button'
                             }),
                             value: '0'
                         },
@@ -149,13 +160,14 @@ class TurboWarpBlocks {
                             text: formatMessage({
                                 id: 'tw.blocks.mouseButton.secondary',
                                 default: '(2) secondary',
-                                description: 'Dropdown item to select secondary (usually right) mouse button'
+                                description: 'Dropdown item to select secondary mouse button'
                             }),
                             value: '2'
                         }
                     ],
                     acceptReporters: true
                 },
+
                 layout: {
                     items: [
                         {
@@ -184,6 +196,19 @@ class TurboWarpBlocks {
                         }
                     ],
                     acceptReporters: false
+                },
+
+                saveFormat: {
+                    items: [
+                        { text: 'cmp', value: 'cmp' },
+                        { text: 'pmp', value: 'pmp' },
+                        { text: 'snail', value: 'snail' },
+                        { text: 'sb3', value: 'sb3' },
+                        { text: 'zip', value: 'zip' },
+                        { text: 'Current Format', value: 'current' },
+                        { text: 'Custom', value: 'custom' }
+                    ],
+                    acceptReporters: true
                 }
             }
         };
@@ -337,19 +362,17 @@ class TurboWarpBlocks {
 
         const url = new URL(window.location.href);
 
-        // Remove existing parameters and hash.
         url.search = '';
         url.hash = '';
 
-        // Set the new project URL parameter.
         url.searchParams.set('project_url', projectURL);
 
         window.location.assign(url.toString());
     }
 
-    // Save project as project.cmp
+    // Save project with custom filename and format
 
-    async saveProject () {
+    async saveProject (args) {
         try {
             const vm = window.vm || window.Scratch?.vm;
 
@@ -357,6 +380,49 @@ class TurboWarpBlocks {
                 throw new Error('Open the Scratch editor first!');
             }
 
+            let name = Cast.toString(args.NAME).trim() || 'project';
+            let format = Cast.toString(args.FORMAT).trim().toLowerCase() || 'cmp';
+
+            // Current Format
+            if (format === 'current') {
+                format = localStorage.getItem('cattymod:saveFileType') || 'cmp';
+                format = format.trim().toLowerCase();
+            }
+
+            // Custom Format
+            if (format === 'custom') {
+                const customFormat = prompt(
+                    'Enter a file extension (without the .):',
+                    localStorage.getItem('cattymod:saveFileType') || 'cmp'
+                );
+
+                // Cancel if user presses Cancel
+                if (customFormat === null) return;
+
+                format = customFormat.trim().replace(/^\.+/, '').toLowerCase();
+
+                // Validate extension
+                if (!/^[a-z0-9_-]+$/i.test(format)) {
+                    alert('Invalid file extension!');
+                    return;
+                }
+
+                // Store custom format
+                localStorage.setItem('cattymod:saveFileType', format);
+            }
+
+            // Validate Current Format too
+            if (!/^[a-z0-9_-]+$/i.test(format)) {
+                format = 'cmp';
+            }
+
+            // Remove existing extension from name
+            name = name.replace(/\.[^/.]+$/, '');
+
+            // Clean invalid filename characters
+            name = name.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_');
+
+            // Get project data
             const data = await vm.saveProjectSb3();
 
             const blob = new Blob([data], {
@@ -367,10 +433,11 @@ class TurboWarpBlocks {
             const a = document.createElement('a');
 
             a.href = url;
-            a.download = 'project.cmp';
+            a.download = `${name}.${format}`;
             a.click();
 
             setTimeout(() => URL.revokeObjectURL(url), 5000);
+
         } catch (e) {
             alert('Save failed: ' + e.message);
         }
