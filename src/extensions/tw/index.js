@@ -12,16 +12,9 @@ const iconURI = "https://studio.cattymod.app/images/512.png";
  */
 class TurboWarpBlocks {
     constructor (runtime) {
-        /**
-         * The runtime instantiating this block package.
-         * @type {Runtime}
-         */
         this.runtime = runtime;
     }
 
-    /**
-     * @returns {object} metadata for this extension and its blocks.
-     */
     getInfo () {
         return {
             id: 'tw',
@@ -110,6 +103,26 @@ class TurboWarpBlocks {
                         description: 'Returns the current CattyMod layout'
                     }),
                     blockType: BlockType.REPORTER
+                },
+
+                // Load Project from URL
+                {
+                    opcode: 'loadProjectFromURL',
+                    text: 'Load Project from URL [URL]',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        URL: {
+                            type: ArgumentType.STRING,
+                            defaultValue: 'https://'
+                        }
+                    }
+                },
+
+                // Save Project
+                {
+                    opcode: 'saveProject',
+                    text: 'Save Project',
+                    blockType: BlockType.COMMAND
                 }
             ],
 
@@ -188,9 +201,7 @@ class TurboWarpBlocks {
     getColorTheme () {
         const storedTheme = localStorage.getItem('tw:theme');
 
-        if (storedTheme === null) {
-            return 'Blue';
-        }
+        if (storedTheme === null) return 'Blue';
 
         const theme = storedTheme.toLowerCase();
 
@@ -285,14 +296,9 @@ class TurboWarpBlocks {
         const target = String(args.LAYOUT).toLowerCase();
         let current = this.getCurrentLayout();
 
-        if (!['player', 'editor', 'fullscreen'].includes(target)) {
-            return;
-        }
-
-        // Already in the requested layout.
+        if (!['player', 'editor', 'fullscreen'].includes(target)) return;
         if (current === target) return;
 
-        // Exit fullscreen before switching to Player or Editor.
         if (
             current === 'fullscreen' &&
             (target === 'player' || target === 'editor')
@@ -301,32 +307,72 @@ class TurboWarpBlocks {
             current = this.getCurrentLayout();
         }
 
-        // Switch to Editor.
         if (target === 'editor' && current === 'player') {
             const button = await this.waitForLayoutButton(() =>
                 this.findLayoutButton('See inside')
             );
 
             button.click();
-        }
-
-        // Switch to Player.
-        else if (target === 'player' && current === 'editor') {
+        } else if (target === 'player' && current === 'editor') {
             const button = await this.waitForLayoutButton(() =>
                 this.findLayoutButton('See Project Page')
             );
 
             button.click();
-        }
-
-        // Switch to Fullscreen directly.
-        // Does not switch to Editor first.
-        else if (target === 'fullscreen') {
+        } else if (target === 'fullscreen') {
             const button = await this.waitForLayoutButton(() =>
                 document.querySelector('.stage-header_stage-button_hkl9B')
             );
 
             button.click();
+        }
+    }
+
+    // Project URL helpers
+
+    loadProjectFromURL (args) {
+        const projectURL = Cast.toString(args.URL).trim();
+
+        if (!projectURL) return;
+
+        const url = new URL(window.location.href);
+
+        // Remove existing parameters and hash.
+        url.search = '';
+        url.hash = '';
+
+        // Set the new project URL parameter.
+        url.searchParams.set('project_url', projectURL);
+
+        window.location.assign(url.toString());
+    }
+
+    // Save project as project.cmp
+
+    async saveProject () {
+        try {
+            const vm = window.vm || window.Scratch?.vm;
+
+            if (!vm) {
+                throw new Error('Open the Scratch editor first!');
+            }
+
+            const data = await vm.saveProjectSb3();
+
+            const blob = new Blob([data], {
+                type: 'application/octet-stream'
+            });
+
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+
+            a.href = url;
+            a.download = 'project.cmp';
+            a.click();
+
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+        } catch (e) {
+            alert('Save failed: ' + e.message);
         }
     }
 }
