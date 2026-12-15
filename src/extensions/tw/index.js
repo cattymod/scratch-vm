@@ -113,7 +113,7 @@ class TurboWarpBlocks {
                     arguments: {
                         URL: {
                             type: ArgumentType.STRING,
-                            defaultValue: 'https://'
+                            defaultValue: 'https://packager.cattymod.app/example.sb3'
                         }
                     }
                 },
