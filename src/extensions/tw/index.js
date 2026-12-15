@@ -206,7 +206,7 @@ class TurboWarpBlocks {
                         { text: 'sb3', value: 'sb3' },
                         { text: 'zip', value: 'zip' },
                         { text: 'Current Format', value: 'current' },
-                        { text: 'Custom', value: 'custom' }
+                        { text: 'Ask User', value: 'custom' }
                     ],
                     acceptReporters: true
                 }
